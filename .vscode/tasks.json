@@ -1,0 +1,23 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build RoboLang",
+            "type": "process",
+            "command": "cmd.exe",
+            "args": ["/d", "/c", ".\\build.bat"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": "$msCompile",
+            "group": { "kind": "build", "isDefault": true }
+        },
+        {
+            "label": "Run the 75 tests",
+            "type": "process",
+            "command": "${workspaceFolder}/build_vscode/Release/robolang_tests.exe",
+            "options": { "cwd": "${workspaceFolder}" },
+            "dependsOn": "Build RoboLang",
+            "problemMatcher": [],
+            "group": { "kind": "test", "isDefault": true }
+        }
+    ]
+}

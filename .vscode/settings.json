@@ -1,0 +1,9 @@
+{
+    "files.exclude": {
+        "build": true,
+        "build_vscode": true,
+        "build_console": true
+    },
+    "files.associations": { "*.robo": "plaintext" },
+    "cmake.configureOnOpen": false
+}
