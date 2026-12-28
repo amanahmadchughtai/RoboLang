@@ -1,0 +1,8 @@
+// Valid for the compiler, but "gap" becomes 0 when the program runs.
+START
+INT gap = 5;
+IF gap > 3 THEN
+    gap = 0;
+ENDIF
+MOVE FORWARD gap;
+STOP

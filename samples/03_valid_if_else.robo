@@ -1,0 +1,14 @@
+// IF / ELSE: choose a route from the battery level.
+START
+INT battery = 80;
+INT distance = 3;
+IF battery >= 50 THEN
+    PRINT "Long route";
+    distance = distance * 2;
+ELSE
+    PRINT "Short route";
+ENDIF
+MOVE FORWARD distance;
+TURN LEFT;
+MOVE BACKWARD 2;
+STOP

@@ -1,0 +1,14 @@
+// The robot draws a square and returns to its start position.
+START
+INT side = 2 + 2 * 2;      // precedence: 6, not 8
+MOVE FORWARD side;
+TURN RIGHT;
+MOVE FORWARD side;
+TURN RIGHT;
+MOVE FORWARD side;
+TURN RIGHT;
+MOVE FORWARD side;
+TURN RIGHT;
+PRINT "Square side:";
+PRINT side;
+STOP

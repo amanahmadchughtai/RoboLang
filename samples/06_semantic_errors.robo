@@ -1,0 +1,9 @@
+START
+MOVE FORWARD steps;
+INT steps = 5;
+INT steps = 6;
+INT name = "Robo";
+MOVE FORWARD steps - 5;
+WAIT -1;
+PRINT steps / 0;
+STOP

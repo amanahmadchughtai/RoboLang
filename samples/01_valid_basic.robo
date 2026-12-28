@@ -1,0 +1,7 @@
+START
+INT steps = 5;
+MOVE FORWARD steps;
+TURN RIGHT;
+WAIT 2;
+PRINT "Robot instructions accepted";
+STOP

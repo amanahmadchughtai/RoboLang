@@ -1,0 +1,8 @@
+START
+MOVE LEFT 5;
+INT steps = 4
+TURN;
+wait 2;
+IF steps > 2 THEN
+    MOVE FORWARD steps;
+STOP

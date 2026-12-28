@@ -1,0 +1,5 @@
+START
+INT speed = 5 @ 2;
+INT size = 12abc;
+PRINT "This string never ends;
+STOP
