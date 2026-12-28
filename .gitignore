@@ -1,0 +1,6 @@
+build*/
+!build*.bat
+.vs/
+.qtcreator/
+*.user
+docs/purane_posters/
