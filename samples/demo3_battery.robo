@@ -1,0 +1,16 @@
+// Demo 3: the robot looks at its battery and decides.
+// Change 80 to 20 and run it again.
+START
+INT battery = 80;
+IF battery > 50 THEN
+    PRINT "Battery is full, I can go far";
+    MOVE FORWARD 6;
+ELSE
+    PRINT "Battery is low, I stay near";
+    MOVE FORWARD 1;
+ENDIF
+TURN LEFT;
+MOVE FORWARD 2;
+WAIT 1;
+PRINT "Done";
+STOP

@@ -1,0 +1,17 @@
+// Demo 2: the robot climbs three stairs.
+// Change 2 to 3 to make the stairs bigger.
+START
+INT step = 2;
+MOVE FORWARD step;
+TURN RIGHT;
+MOVE FORWARD step;
+TURN LEFT;
+MOVE FORWARD step;
+TURN RIGHT;
+MOVE FORWARD step;
+TURN LEFT;
+MOVE FORWARD step;
+TURN RIGHT;
+MOVE FORWARD step;
+PRINT "I am at the top";
+STOP

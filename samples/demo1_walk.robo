@@ -1,0 +1,8 @@
+// Demo 1: the robot walks forward and then to the right.
+START
+PRINT "Hello, I am a robot";
+MOVE FORWARD 4;
+TURN RIGHT;
+MOVE FORWARD 3;
+PRINT "I am here";
+STOP
