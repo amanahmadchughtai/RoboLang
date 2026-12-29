@@ -2,9 +2,8 @@
 //   GridView.cpp        draws the grid, the path and the robot
 //   SimulatorPanel.cpp  Run, Step, Reset and the speed
 #pragma once
-#include "../core/Simulator.h"
-
 #include <QLabel>
+#include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSlider>
@@ -12,15 +11,18 @@
 #include <QWidget>
 
 #include <functional>
+#include <map>
+
+#include "../core/Compiler.h"
 
 class GridView : public QWidget {
 public:
     GridView();
 
-    void setSteps(const std::vector<robolang::Step>& steps);
+    void setSteps(const vector<Step>& steps);
 
     // `finished` steps are done. `progress` (0 to 1) is how much of the next one is done.
-    void setProgress(std::size_t finished, double progress);
+    void setProgress(size_t finished, double progress);
 
 protected:
     void paintEvent(QPaintEvent* event) override;  // Qt calls this to draw the widget
@@ -32,21 +34,27 @@ private:
         double y = 0;
         double angle = 0;
     };
-    Pose poseAfter(std::size_t count) const;
+    Pose poseAfter(size_t count) const;
     Pose currentPose() const;
 
     void findScale();
-    QPointF toScreen(double x, double y) const;  // grid position -> pixels
-    void drawGrid(QPainter& painter);
-    void drawPath(QPainter& painter, const QPen& pen);
+    double zoomAt(double y) const;               // far away things look smaller
+    QPointF toScreen(double x, double y) const;  // place on the floor -> pixels
+    QPolygonF onFloor(double x, double y, int turn, const QPolygonF& shape) const;
+    void findPath();
+    void drawFloor(QPainter& painter);
+    void drawLongPath(QPainter& painter);
     void drawRobot(QPainter& painter);
     void drawPosition(QPainter& painter);
 
-    std::vector<robolang::Step> steps_;
-    std::size_t finished_ = 0;
+    vector<Step> steps_;
+    size_t finished_ = 0;
     double progress_ = 0;
 
-    double cell_ = 1;  // pixels for one cell
+    double cell_ = 1;     // pixels for one cell
+    double tileSize_ = 1;  // cells in one tile, more than 1 for a very long path
+    map<pair<int, int>, int> path_;  // orange tiles and the way of their arrows
+    QPixmap robot_;                  // 24 pictures of the robot, 15 degrees apart
     double centreX_ = 0;
     double centreY_ = 0;
 };
@@ -55,12 +63,12 @@ class SimulatorPanel : public QWidget {
 public:
     SimulatorPanel();
 
-    void load(const robolang::Simulation& simulation);  // ready to run
+    void load(const Simulation& simulation);  // ready to run
     void unload(const QString& reason);                 // nothing to run
     void run();
 
     // Called with the line the robot is doing, or 0 when it is not running.
-    std::function<void(int)> onLineChanged;
+    function<void(int)> onLineChanged;
 
 private:
     void rewind();      // back to the start
@@ -71,10 +79,10 @@ private:
     void updateView();
     double stepDuration() const;  // milliseconds at normal speed
 
-    robolang::Simulation simulation_;
+    Simulation simulation_;
     bool loaded_ = false;
     bool running_ = false;
-    std::size_t index_ = 0;  // the step we are at
+    size_t index_ = 0;  // the step we are at
     double elapsed_ = 0;     // time spent on this step
     QTimer timer_;
 

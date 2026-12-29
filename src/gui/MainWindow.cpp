@@ -10,7 +10,7 @@
 #include <QMessageBox>
 #include <QSaveFile>
 
-using namespace robolang;
+static QString toText(const string& s) { return QString::fromStdString(s); }
 
 static const char* kFileTypes = "RoboLang programs (*.robo);;All files (*)";
 static const char* kFirstProgram =
@@ -50,8 +50,8 @@ void MainWindow::compileSource() {
     showPhase(syntaxStatus_, "Syntax", result.syntax);
     showPhase(semanticStatus_, "Semantic", result.semantic);
 
-    int errors = result.diagnostics.errorCount();
-    int warnings = result.diagnostics.warningCount();
+    int errors = countErrors(result.diagnostics);
+    int warnings = static_cast<int>(result.diagnostics.size()) - errors;
     QString counts = QString(" (%1 %2, %3 %4)")
                          .arg(errors).arg(errors == 1 ? "error" : "errors")
                          .arg(warnings).arg(warnings == 1 ? "warning" : "warnings");
@@ -95,7 +95,7 @@ static void addRow(QTableWidget* table, const QStringList& cells) {
 // Adds a node and then all nodes below it.
 static void addNode(QTreeWidgetItem* parent, const TreeNode& node) {
     auto* item = new QTreeWidgetItem(parent);
-    item->setText(0, QString::fromStdString(node.label));
+    item->setText(0, toText(node.label));
     item->setText(1, QString::number(node.line));
     item->setData(0, Qt::UserRole, node.line);  // used when the user clicks the node
     item->setData(0, Qt::UserRole + 1, node.column);
@@ -105,56 +105,55 @@ static void addNode(QTreeWidgetItem* parent, const TreeNode& node) {
 void MainWindow::showTokens(const CompileResult& result) {
     tokens_->setRowCount(0);
     for (const Token& t : result.tokens) {
-        addRow(tokens_, {QString::number(t.line), QString::number(t.column), tokenName(t.type),
-                         tokenCategory(t.type), QString::fromStdString(t.lexeme)});
+        addRow(tokens_, {QString::number(t.line), QString::number(t.column), toText(t.type),
+                         toText(tokenCategory(t.type)), toText(t.lexeme)});
     }
 }
 
 void MainWindow::showTree(const CompileResult& result) {
     tree_->clear();
-    if (result.syntax != PhaseStatus::Passed) return;
+    if (result.syntax != "PASSED") return;
     addNode(tree_->invisibleRootItem(), buildTree(result.program));
     tree_->expandAll();
 }
 
 void MainWindow::showSymbols(const CompileResult& result) {
     symbols_->setRowCount(0);
-    for (const Symbol& s : result.symbols.symbols()) {
+    for (const Symbol& s : result.symbols) {
         QString scope = "Program";
         if (s.scope > 0) scope = "IF level " + QString::number(s.scope);
         QString value = "unknown";
-        if (s.value.known) value = QString::number(s.value.value);
-        addRow(symbols_, {QString::fromStdString(s.name), QString::fromStdString(s.type), scope,
-                          QString::number(s.line), value, s.used ? "yes" : "no"});
+        if (s.value.known) value = QString::number(s.value.number);
+        addRow(symbols_, {toText(s.name), "INT", scope, QString::number(s.line), value,
+                          s.used ? "yes" : "no"});
     }
 }
 
 void MainWindow::showDiagnostics(const CompileResult& result) {
     diagnostics_->setRowCount(0);
-    for (const Diagnostic& d : result.diagnostics.items()) {
-        QString kind = QString(toString(d.phase)) + " " + toString(d.severity);
-        addRow(diagnostics_, {kind, QString::fromStdString(d.code), QString::number(d.line),
-                              QString::number(d.column), QString::fromStdString(d.message)});
-        bool isError = (d.severity == Severity::Error);
-        QColor colour(isError ? theme::kError : theme::kWarning);
+    for (const Diagnostic& d : result.diagnostics) {
+        QString kind = toText(d.phase) + (isWarning(d) ? " Warning" : " Error");
+        addRow(diagnostics_, {kind, toText(d.code), QString::number(d.line),
+                              QString::number(d.column), toText(d.message)});
+        QColor colour(isWarning(d) ? theme::kWarning : theme::kError);
         diagnostics_->item(diagnostics_->rowCount() - 1, 0)->setForeground(colour);
     }
-    editor_->showDiagnostics(result.diagnostics.items());
+    editor_->showDiagnostics(result.diagnostics);
 }
 
 // Green for passed, red for failed, grey for not run.
-void MainWindow::showPhase(QLabel* label, const QString& name, PhaseStatus status) {
+void MainWindow::showPhase(QLabel* label, const QString& name, const string& status) {
     QString text = theme::kMuted;
-    QString back = "#e2e8f0";
-    if (status == PhaseStatus::Passed) {
+    QString back = "#2b2e34";
+    if (status == "PASSED") {
         text = theme::kSuccess;
-        back = "#dcf5e4";
+        back = "#1c3a2b";
     }
-    if (status == PhaseStatus::Failed) {
+    if (status == "FAILED") {
         text = theme::kError;
-        back = "#fde4e4";
+        back = "#47211e";
     }
-    label->setText(name + ": " + toString(status));
+    label->setText(name + ": " + toText(status));
     label->setStyleSheet("color: " + text + "; background: " + back +
                          "; font-weight: bold; border-radius: 13px; padding: 5px 14px;");
 }
@@ -212,6 +211,10 @@ void MainWindow::loadFile(const QString& path) {
     editor_->setPlainText(QString::fromUtf8(file.readAll()));
     setFile(path);
     clearResults("Press Compile (F5) to check the program.");
+}
+
+void MainWindow::openExample(const QString& path) {
+    if (mayDiscardChanges()) loadFile(path);
 }
 
 // Returns true when the file was saved.

@@ -8,8 +8,6 @@
 
 #include <algorithm>
 
-using namespace robolang;
-
 static const int kFrame = 16;  // draw again every 16 milliseconds
 
 SimulatorPanel::SimulatorPanel() {
@@ -19,7 +17,7 @@ SimulatorPanel::SimulatorPanel() {
     log_->setMaximumBlockCount(5000);
 
     runButton_ = new QPushButton("Run");
-    runButton_->setObjectName("runButton");  // Theme.cpp makes it blue
+    runButton_->setObjectName("runButton");  // Theme.cpp makes it orange
     stepButton_ = new QPushButton(theme::icon(theme::Icon::Step, theme::kMuted), "Step");
     stepButton_->setToolTip("Run one instruction");
     resetButton_ = new QPushButton(theme::icon(theme::Icon::Reset, theme::kMuted), "Reset");
@@ -121,13 +119,9 @@ void SimulatorPanel::singleStep() {
 
 double SimulatorPanel::stepDuration() const {
     const Step& step = simulation_.steps[index_];
-    switch (step.kind) {
-        case StepKind::Move:  return std::min(6000.0, 400.0 * step.amount);
-        case StepKind::Turn:  return 700;
-        case StepKind::Wait:  return std::min(6000.0, 1000.0 * step.amount);
-        case StepKind::Print: return 400;
-    }
-    return 0;
+    if (step.kind == "MOVE") return min(6000.0, 400.0 * step.amount);
+    if (step.kind == "WAIT") return min(6000.0, 1000.0 * step.amount);
+    return step.kind == "TURN" ? 700 : 400;
 }
 
 // Moves the robot a little bit.
@@ -143,7 +137,7 @@ void SimulatorPanel::finishStep() {
     if (index_ < simulation_.steps.size()) {
         const Step& step = simulation_.steps[index_];
         QString text = "Line " + QString::number(step.line) + ": ";
-        if (step.kind == StepKind::Print) text += "Output: ";
+        if (step.kind == "PRINT") text += "Output: ";
         log_->appendPlainText(text + QString::fromStdString(step.text));
         index_++;
     }
@@ -153,7 +147,7 @@ void SimulatorPanel::finishStep() {
     if (index_ >= simulation_.steps.size()) {
         timer_.stop();
         running_ = false;
-        for (const Diagnostic& d : simulation_.diagnostics.items()) {
+        for (const Diagnostic& d : simulation_.diagnostics) {
             QString message = QString::fromStdString(format(d)).toHtmlEscaped();
             log_->appendHtml(QString("<span style=\"color:") + theme::kError + "\">" + message +
                              "</span>");

@@ -4,7 +4,6 @@
 #pragma once
 #include "CodeEditor.h"
 #include "SimulatorPanel.h"
-#include "../core/Compiler.h"
 
 #include <QKeySequence>
 #include <QLabel>
@@ -29,12 +28,13 @@ private:
     void connectWidgets();  // says what happens on a click
     void createMenus();
     QAction* addCommand(QMenu* menu, const QString& text, const QKeySequence& key,
-                        std::function<void()> work);
+                        function<void()> work);
 
     // Files
     void newFile();
     void openFile();
     void loadFile(const QString& path);
+    void openExample(const QString& path);
     bool save();
     bool saveAs();
     bool writeFile(const QString& path);
@@ -45,11 +45,11 @@ private:
     // Compiling
     void compileSource();
     void clearResults(const QString& message);
-    void showTokens(const robolang::CompileResult& result);
-    void showTree(const robolang::CompileResult& result);
-    void showSymbols(const robolang::CompileResult& result);
-    void showDiagnostics(const robolang::CompileResult& result);
-    void showPhase(QLabel* label, const QString& name, robolang::PhaseStatus status);
+    void showTokens(const CompileResult& result);
+    void showTree(const CompileResult& result);
+    void showSymbols(const CompileResult& result);
+    void showDiagnostics(const CompileResult& result);
+    void showPhase(QLabel* label, const QString& name, const string& status);
     void goToRow(QTableWidget* table, int row, int lineCell, int columnCell);
     void showAbout();
 

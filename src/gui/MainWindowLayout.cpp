@@ -132,7 +132,7 @@ void MainWindow::connectWidgets() {
 
 // Adds one line to a menu. `work` runs when the user clicks it.
 QAction* MainWindow::addCommand(QMenu* menu, const QString& text, const QKeySequence& key,
-                                std::function<void()> work) {
+                                function<void()> work) {
     auto* action = new QAction(text, this);
     action->setShortcut(key);
     menu->addAction(action);
@@ -163,25 +163,25 @@ void MainWindow::createMenus() {
     QDir folder(samplesFolder());
     for (const QFileInfo& info : folder.entryInfoList({"*.robo"}, QDir::Files, QDir::Name)) {
         QString path = info.absoluteFilePath();
-        addCommand(examples, info.completeBaseName(), QKeySequence(), [this, path] {
-            if (mayDiscardChanges()) loadFile(path);
-        });
+        addCommand(examples, info.completeBaseName(), QKeySequence(),
+                   [this, path] { openExample(path); });
     }
     examples->setEnabled(!examples->isEmpty());
 
     QMenu* help = menuBar()->addMenu("&Help");
     addCommand(help, "About RoboLang", QKeySequence(), [this] { showAbout(); });
 
-    newAction->setIcon(theme::icon(theme::Icon::New, "#e2e8f0"));
-    openAction->setIcon(theme::icon(theme::Icon::Open, "#e2e8f0"));
-    saveAction->setIcon(theme::icon(theme::Icon::Save, "#e2e8f0"));
-    compileAction->setIcon(theme::icon(theme::Icon::Compile, "#ffffff"));
+    newAction->setIcon(theme::icon(theme::Icon::New, "#f4f5f8"));
+    openAction->setIcon(theme::icon(theme::Icon::Open, "#f4f5f8"));
+    saveAction->setIcon(theme::icon(theme::Icon::Save, "#f4f5f8"));
+    compileAction->setIcon(theme::icon(theme::Icon::Compile, "#17181b"));
     runAction->setIcon(theme::icon(theme::Icon::Run, "#ffffff"));
     compileAction->setToolTip("Check the program (F5)");
     runAction->setToolTip("Check the program and run the robot (F6)");
 
     auto* logo = new QLabel;
-    logo->setPixmap(theme::icon(theme::Icon::Robot, "#7aa7ff").pixmap(26, 26));
+    logo->setPixmap(theme::picture("logo.png").scaled(
+        46, 46, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     auto* brand = new QLabel("RoboLang");
     brand->setObjectName("brand");
 
@@ -194,6 +194,16 @@ void MainWindow::createMenus() {
     bar->addWidget(brand);
     bar->addSeparator();
     bar->addActions({newAction, openAction, saveAction});
+    bar->addSeparator();
+
+    // Three easy programs for the presentation.
+    const QStringList demos[] = {{"Demo 1", "demo1_walk"}, {"Demo 2", "demo2_stairs"}, {"Demo 3", "demo3_battery"}};
+    for (const QStringList& demo : demos) {
+        QAction* action = bar->addAction(demo[0]);
+        action->setToolTip("Open " + demo[1] + ".robo");
+        connect(action, &QAction::triggered, this,
+                [this, demo] { openExample(samplesFolder() + "/" + demo[1] + ".robo"); });
+    }
     bar->addSeparator();
     bar->addActions({compileAction, runAction});
     for (QAction* action : bar->actions()) action->setIconVisibleInMenu(false);
