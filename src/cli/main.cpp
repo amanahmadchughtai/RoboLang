@@ -1,20 +1,18 @@
 // RoboLang console program.
 // It reads a .robo file, compiles it and shows the result as text.
 #include "../core/Compiler.h"
-#include "../core/Simulator.h"
 
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <set>
 #include <sstream>
 
-using namespace robolang;
+// The number this program gives back when it ends.
+static const int SUCCESS = 0, COMPILE_ERROR = 1, USAGE_ERROR = 2, RUNTIME_ERROR = 3;
 
-// The number this program gives back to the system when it ends.
-enum ExitCode { kSuccess = 0, kCompileError = 1, kUsageError = 2, kRuntimeError = 3 };
-
-static const char* kUsage =
+static const char* USAGE =
     "RoboLang Compiler 1.0\n"
     "Usage: robolang <file.robo> [options]\n\n"
     "Options:\n"
@@ -26,236 +24,165 @@ static const char* kUsage =
     "  --help      show this help\n\n"
     "Exit codes: 0 valid, 1 compilation errors, 2 wrong usage, 3 runtime error\n";
 
-// What the user asked for on the command line.
-struct Options {
-    std::string path;
-    bool tokens = false;
-    bool ast = false;
-    bool symbols = false;
-    bool run = false;
-};
-
-static void printHeading(const std::string& title) {
-    std::cout << "\n" << title << "\n";
-    std::cout << std::string(title.size(), '-') << "\n";
+static void printHeading(const string& title) {
+    cout << "\n" << title << "\n" << string(title.size(), '-') << "\n" << left;
 }
 
-// std::setw(6) makes the next column 6 letters wide.
-static void printTokens(const std::vector<Token>& tokens) {
+// setw(6) makes the next column 6 letters wide.
+static void printTokens(const vector<Token>& tokens) {
     printHeading("TOKEN TABLE");
-    std::cout << std::left;
-    std::cout << std::setw(6) << "Line" << std::setw(6) << "Col" << std::setw(15) << "Type"
-              << std::setw(13) << "Category" << "Lexeme\n";
+    cout << setw(6) << "Line" << setw(6) << "Col" << setw(15) << "Type" << setw(13) << "Category"
+         << "Lexeme\n";
     for (const Token& t : tokens) {
-        std::cout << std::setw(6) << t.line << std::setw(6) << t.column
-                  << std::setw(15) << tokenName(t.type)
-                  << std::setw(13) << tokenCategory(t.type) << t.lexeme << "\n";
+        cout << setw(6) << t.line << setw(6) << t.column << setw(15) << t.type << setw(13)
+             << tokenCategory(t.type) << t.lexeme << "\n";
     }
 }
 
-static void printSymbols(const std::vector<Symbol>& symbols) {
+static void printSymbols(const vector<Symbol>& symbols) {
     printHeading("SYMBOL TABLE");
-    std::cout << std::left;
-    std::cout << std::setw(16) << "Name" << std::setw(7) << "Type" << std::setw(7) << "Scope"
-              << std::setw(7) << "Line" << std::setw(13) << "Value" << "Used\n";
+    cout << setw(16) << "Name" << setw(7) << "Type" << setw(7) << "Scope" << setw(7) << "Line"
+         << setw(13) << "Value" << "Used\n";
     for (const Symbol& s : symbols) {
-        std::string value = "unknown";
-        if (s.value.known) value = std::to_string(s.value.value);
-        std::cout << std::setw(16) << s.name << std::setw(7) << s.type
-                  << std::setw(7) << s.scope << std::setw(7) << s.line
-                  << std::setw(13) << value << (s.used ? "yes" : "no") << "\n";
+        string value = s.value.known ? to_string(s.value.number) : "unknown";
+        cout << setw(16) << s.name << setw(7) << "INT" << setw(7) << s.scope << setw(7) << s.line
+             << setw(13) << value << (s.used ? "yes" : "no") << "\n";
     }
-    if (symbols.empty()) std::cout << "(no variables)\n";
-}
-
-static std::vector<std::string> splitLines(const std::string& source) {
-    std::vector<std::string> lines;
-    std::istringstream stream(source);
-    std::string line;
-    while (std::getline(stream, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        std::replace(line.begin(), line.end(), '\t', ' ');
-        lines.push_back(line);
-    }
-    return lines;
+    if (symbols.empty()) cout << "(no variables)\n";
 }
 
 // Prints every message, then the wrong line with ^^^ under the mistake.
-static void printDiagnostics(const DiagnosticBag& diagnostics, const std::string& source) {
-    std::vector<std::string> lines = splitLines(source);
-    int lineCount = static_cast<int>(lines.size());
-
-    for (const Diagnostic& d : diagnostics.items()) {
-        std::cout << format(d) << "\n";
-        if (d.line < 1 || d.line > lineCount) continue;
-        std::cout << "    " << lines[d.line - 1] << "\n";
-        std::cout << "    " << std::string(d.column - 1, ' ')
-                  << std::string(std::max(1, d.length), '^') << "\n";
+static void printProblems(const vector<Diagnostic>& problems, const string& source) {
+    vector<string> lines;
+    istringstream stream(source);
+    string text;
+    while (getline(stream, text)) {
+        if (!text.empty() && text.back() == '\r') text.pop_back();
+        replace(text.begin(), text.end(), '\t', ' ');
+        lines.push_back(text);
     }
-}
-
-// Moves a number one closer to its target.
-static int stepTowards(int from, int to) {
-    if (from < to) return from + 1;
-    if (from > to) return from - 1;
-    return from;
+    for (const Diagnostic& d : problems) {
+        cout << format(d) << "\n";
+        if (d.line > static_cast<int>(lines.size())) continue;
+        cout << "    " << lines[d.line - 1] << "\n";
+        cout << "    " << string(d.column - 1, ' ') << string(d.length, '^') << "\n";
+    }
 }
 
 // Draws the path of the robot with letters.
-static void printMap(const Simulation& simulation) {
-    // Find the size of the map.
+static void printMap(const vector<Step>& steps) {
     long long minX = 0, maxX = 0, minY = 0, maxY = 0;
-    for (const Step& s : simulation.steps) {
-        minX = std::min(minX, s.x);
-        maxX = std::max(maxX, s.x);
-        minY = std::min(minY, s.y);
-        maxY = std::max(maxY, s.y);
+    for (const Step& s : steps) {
+        minX = min(minX, s.x);
+        maxX = max(maxX, s.x);
+        minY = min(minY, s.y);
+        maxY = max(maxY, s.y);
     }
     if (maxX - minX > 60 || maxY - minY > 40) {
-        std::cout << "(the path is too large for a text map)\n";
+        cout << "(the path is too large for a text map)\n";
         return;
     }
 
-    // Start with a map full of dots.
-    int width = static_cast<int>(maxX - minX) + 1;
-    int height = static_cast<int>(maxY - minY) + 1;
-    std::vector<std::string> map(height, std::string(width, '.'));
-
-    // The start point (0, 0) on the map. Row 0 is the top, so y is turned around.
-    int startColumn = static_cast<int>(-minX);
-    int startRow = static_cast<int>(maxY);
-
-    // Walk along the path and leave a '*' on every cell.
-    int column = startColumn;
-    int row = startRow;
-    Heading heading = Heading::North;
-    for (const Step& s : simulation.steps) {
-        int nextColumn = static_cast<int>(s.x - minX);
-        int nextRow = static_cast<int>(maxY - s.y);
-        while (column != nextColumn || row != nextRow) {
-            map[row][column] = '*';
-            column = stepTowards(column, nextColumn);
-            row = stepTowards(row, nextRow);
+    // Start with a map full of dots. Row 0 is the top, so y is turned around.
+    vector<string> map(maxY - minY + 1, string(maxX - minX + 1, '.'));
+    long long x = 0, y = 0;
+    int heading = 0;
+    for (const Step& s : steps) {
+        while (x != s.x || y != s.y) {  // walk one cell at a time and leave a '*'
+            map[maxY - y][x - minX] = '*';
+            if (x != s.x) x += x < s.x ? 1 : -1;
+            else y += y < s.y ? 1 : -1;
         }
         heading = s.heading;
     }
+    map[maxY][-minX] = 'S';
+    map[maxY - y][x - minX] = "^>v<"[heading];
 
-    char robot = '^';
-    if (heading == Heading::East) robot = '>';
-    if (heading == Heading::South) robot = 'v';
-    if (heading == Heading::West) robot = '<';
-    map[startRow][startColumn] = 'S';
-    map[row][column] = robot;
-
-    std::cout << "\nMap (S = start, * = path, ^ > v < = robot):\n";
-    for (const std::string& line : map) {
-        std::cout << "  ";
-        for (char cell : line) std::cout << cell << ' ';
-        std::cout << "\n";
+    cout << "\nMap (S = start, * = path, ^ > v < = robot):\n";
+    for (const string& row : map) {
+        cout << "  ";
+        for (char cell : row) cout << cell << ' ';
+        cout << "\n";
     }
 }
 
 // Runs the robot and prints every step.
-static int runProgram(const CompileResult& compiled, const std::string& source) {
+static int runProgram(const CompileResult& compiled, const string& source) {
     Simulation simulation = simulate(compiled);
     printHeading("SIMULATION");
-    std::cout << "Start at (0, 0) facing North\n";
-
+    cout << "Start at (0, 0) facing North\n";
     int number = 0;
     for (const Step& s : simulation.steps) {
         number++;
-        std::cout << std::right << std::setw(3) << number << ". ";
-        if (s.kind == StepKind::Print) {
-            std::cout << "Output: " << s.text << "\n";
-        } else {
-            std::cout << std::left << std::setw(34) << s.text
-                      << "position (" << s.x << ", " << s.y << ")\n";
-        }
+        cout << right << setw(3) << number << ". " << left;
+        if (s.kind == "PRINT") cout << "Output: " << s.text << "\n";
+        else cout << setw(34) << s.text << "position (" << s.x << ", " << s.y << ")\n";
     }
-
-    printMap(simulation);
-    std::cout << "\nDistance: " << simulation.distance << " cells, waiting: "
-              << simulation.waited << " s\n";
+    printMap(simulation.steps);
+    cout << "\nDistance: " << simulation.distance << " cells, waiting: " << simulation.waited << " s\n";
 
     if (!simulation.completed) {
-        printDiagnostics(simulation.diagnostics, source);
-        return kRuntimeError;
+        printProblems(simulation.diagnostics, source);
+        return RUNTIME_ERROR;
     }
-    std::cout << "Program finished.\n";
-    return kSuccess;
-}
-
-// Compiles the program and prints what the user asked for.
-static int compileAndShow(const Options& options, const std::string& source) {
-    CompileResult result = compile(source);
-
-    if (options.tokens) printTokens(result.tokens);
-    if (options.ast && result.syntax == PhaseStatus::Passed) {
-        printHeading("ABSTRACT SYNTAX TREE");
-        std::cout << treeToText(buildTree(result.program));
-    }
-    if (options.symbols && result.semantic != PhaseStatus::NotRun) {
-        printSymbols(result.symbols.symbols());
-    }
-
-    printHeading("COMPILATION RESULT");
-    std::cout << "Lexical analysis : " << toString(result.lexical) << "\n";
-    std::cout << "Syntax analysis  : " << toString(result.syntax) << "\n";
-    std::cout << "Semantic analysis: " << toString(result.semantic) << "\n\n";
-    printDiagnostics(result.diagnostics, source);
-
-    std::cout << (result.valid() ? "VALID PROGRAM" : "COMPILATION FAILED");
-    std::cout << " (" << result.diagnostics.errorCount() << " errors, "
-              << result.diagnostics.warningCount() << " warnings)\n";
-
-    if (!result.valid()) return kCompileError;
-    if (options.run) return runProgram(result, source);
-    return kSuccess;
+    cout << "Program finished.\n";
+    return SUCCESS;
 }
 
 int main(int argc, char** argv) {
-    // 1. Read the options.
-    Options options;
+    // 1. Read the options and the file name.
+    static const set<string> known = {"--tokens", "--ast", "--symbols", "--run", "--all"};
+    set<string> options;
+    string path;
     for (int i = 1; i < argc; i++) {
-        std::string arg = argv[i];
-        if (arg == "--tokens") {
-            options.tokens = true;
-        } else if (arg == "--ast") {
-            options.ast = true;
-        } else if (arg == "--symbols") {
-            options.symbols = true;
-        } else if (arg == "--run") {
-            options.run = true;
-        } else if (arg == "--all") {
-            options.tokens = true;
-            options.ast = true;
-            options.symbols = true;
-            options.run = true;
-        } else if (arg == "--help" || arg == "-h") {
-            std::cout << kUsage;
-            return kSuccess;
-        } else if (arg.substr(0, 2) == "--" || !options.path.empty()) {
-            // An unknown option, or a second file name.
-            std::cerr << "Unexpected argument: " << arg << "\n\n" << kUsage;
-            return kUsageError;
+        string arg = argv[i];
+        if (arg == "--help" || arg == "-h") {
+            cout << USAGE;
+            return SUCCESS;
+        }
+        if (known.count(arg)) {
+            options.insert(arg);
+        } else if (arg.substr(0, 2) == "--" || path != "") {  // unknown, or a second file
+            cerr << "Unexpected argument: " << arg << "\n\n" << USAGE;
+            return USAGE_ERROR;
         } else {
-            options.path = arg;
+            path = arg;
         }
     }
-    if (options.path.empty()) {
-        std::cerr << kUsage;
-        return kUsageError;
+    if (path == "") {
+        cerr << USAGE;
+        return USAGE_ERROR;
     }
+    if (options.count("--all")) options = known;
 
     // 2. Read the whole file.
-    std::ifstream file(options.path, std::ios::binary);
+    ifstream file(path, ios::binary);
     if (!file) {
-        std::cerr << "Cannot open file: " << options.path << "\n";
-        return kUsageError;
+        cerr << "Cannot open file: " << path << "\n";
+        return USAGE_ERROR;
     }
-    std::stringstream content;
+    stringstream content;
     content << file.rdbuf();
+    string source = content.str();
 
     // 3. Compile it and show the result.
-    return compileAndShow(options, content.str());
+    CompileResult result = compile(source);
+    if (options.count("--tokens")) printTokens(result.tokens);
+    if (options.count("--ast") && result.syntax == "PASSED") {
+        printHeading("ABSTRACT SYNTAX TREE");
+        cout << treeToText(buildTree(result.program));
+    }
+    if (options.count("--symbols") && result.semantic != "NOT RUN") printSymbols(result.symbols);
+
+    printHeading("COMPILATION RESULT");
+    cout << "Lexical analysis : " << result.lexical << "\n";
+    cout << "Syntax analysis  : " << result.syntax << "\n";
+    cout << "Semantic analysis: " << result.semantic << "\n\n";
+    printProblems(result.diagnostics, source);
+
+    int errors = countErrors(result.diagnostics);
+    cout << (result.valid() ? "VALID PROGRAM" : "COMPILATION FAILED") << " (" << errors
+         << " errors, " << result.diagnostics.size() - errors << " warnings)\n";
+    if (!result.valid()) return COMPILE_ERROR;
+    return options.count("--run") ? runProgram(result, source) : SUCCESS;
 }
