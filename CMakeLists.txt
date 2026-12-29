@@ -12,15 +12,12 @@ endif()
 
 # Compiler core: plain C++, independent from Qt.
 add_library(robolang_core STATIC
-    src/core/Ast.cpp
     src/core/Compiler.cpp
-    src/core/Diagnostics.cpp
     src/core/Lexer.cpp
     src/core/Parser.cpp
-    src/core/SemanticAnalyzer.cpp
+    src/core/Semantic.cpp
     src/core/Simulator.cpp
-    src/core/SymbolTable.cpp
-    src/core/Token.cpp)
+    src/core/Tree.cpp)
 
 add_executable(robolang src/cli/main.cpp)
 target_link_libraries(robolang PRIVATE robolang_core)
@@ -50,7 +47,9 @@ if(QT_FOUND)
     target_link_libraries(robolang_gui PRIVATE robolang_core Qt${QT_VERSION_MAJOR}::Widgets)
     add_custom_command(TARGET robolang_gui POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
-                "${CMAKE_SOURCE_DIR}/samples" "$<TARGET_FILE_DIR:robolang_gui>/samples")
+                "${CMAKE_SOURCE_DIR}/samples" "$<TARGET_FILE_DIR:robolang_gui>/samples"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_SOURCE_DIR}/images" "$<TARGET_FILE_DIR:robolang_gui>/images")
 
     # Windows: put the Qt files next to the program, so it starts with a double-click.
     if(MSVC)

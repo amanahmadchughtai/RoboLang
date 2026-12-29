@@ -2,7 +2,7 @@
 
 RoboLang is a small language for robot movement instructions. This project is its educational
 compiler, written in C++17: lexical analysis, syntax analysis and semantic analysis, with a
-console program, a Qt desktop interface and a 2D robot simulator.
+console program, a Qt desktop interface and a robot simulator with a 3D view.
 
 Compiler Construction Project, University of South Asia
 Alishba Abrar (B-29811), Aman Ahmad (B-29859)
@@ -41,8 +41,8 @@ variable `QT_FOLDER`.
 | Run the 75 tests | *Terminal > Run Task > Run the 75 tests* |
 | Console version | Choose *RoboLang (console)* in the *Run and Debug* panel |
 
-In the program: **F5** compiles, **F6** compiles and starts the simulator. The *Examples* menu
-opens the sample programs. Click a diagnostic, token or tree node to jump to its source line.
+In the program: **F5** compiles, **F6** compiles and starts the simulator. The buttons *Demo 1*,
+*Demo 2* and *Demo 3* open three easy programs. The *Examples* menu opens all sample programs. Click a diagnostic, token or tree node to jump to its source line.
 
 The finished program is in `build_vscode\Release`, together with the Qt files it needs.
 
@@ -95,5 +95,6 @@ cmake --build ~/robolang
 | `src/gui` | Qt Widgets desktop program |
 | `.vscode`, `build.bat` | VS Code settings and the build script |
 | `tests` | Test suite (75 cases), interface check and random-program check |
-| `samples` | Valid, lexical, syntax, semantic and runtime error programs |
-| `docs` | Documentation, slides, posters, language specification, test matrix, screenshots |
+| `images` | Pictures of the robot for the window |
+| `samples` | Three easy demos, and valid, lexical, syntax, semantic and runtime error programs |
+| `docs` | Documentation, slides, poster, code explained line by line, all code in one file, language specification, test matrix, screenshots |

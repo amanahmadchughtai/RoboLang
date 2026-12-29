@@ -2,7 +2,7 @@
 rem Builds robolang.exe and robolang_tests.exe. Qt and CMake are not needed.
 setlocal
 cd /d "%~dp0"
-set CORE=src/core/Ast.cpp src/core/Compiler.cpp src/core/Diagnostics.cpp src/core/Lexer.cpp src/core/Parser.cpp src/core/SemanticAnalyzer.cpp src/core/Simulator.cpp src/core/SymbolTable.cpp src/core/Token.cpp
+set CORE=src/core/Compiler.cpp src/core/Lexer.cpp src/core/Parser.cpp src/core/Semantic.cpp src/core/Simulator.cpp src/core/Tree.cpp
 if not exist build_console mkdir build_console
 
 where g++ >nul 2>nul
