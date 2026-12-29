@@ -2,14 +2,11 @@
 // that must hold for every input. The same seed always gives the same programs.
 // Run: robolang_random [programs] [seed]
 #include "../src/core/Compiler.h"
-#include "../src/core/Simulator.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <random>
 #include <string>
-
-using namespace robolang;
 
 namespace {
 
@@ -68,15 +65,15 @@ void damage(std::string& text) {
 }
 
 const char* broken(const std::string& source, const CompileResult& r, const Simulation& s) {
-    if (r.valid() == r.diagnostics.hasErrors()) return "valid() disagrees with the errors";
-    if (r.syntax != PhaseStatus::NotRun && r.lexical != PhaseStatus::Passed) return "phase order";
-    if (r.semantic != PhaseStatus::NotRun && r.syntax != PhaseStatus::Passed) return "phase order";
+    if (r.valid() == (countErrors(r.diagnostics) > 0)) return "valid() disagrees with the errors";
+    if (r.syntax != "NOT RUN" && r.lexical != "PASSED") return "phase order";
+    if (r.semantic != "NOT RUN" && r.syntax != "PASSED") return "phase order";
     if (!r.valid() && (s.completed || !s.steps.empty())) return "an invalid program was executed";
-    if (r.valid() && s.completed == s.diagnostics.hasErrors()) return "unclear end of the run";
+    if (r.valid() && s.completed == (countErrors(s.diagnostics) > 0)) return "unclear end of the run";
     // Without IF every value is known, so nothing may fail at run time.
     if (r.valid() && source.find("IF") == std::string::npos && !s.completed)
         return "a run-time error was not found at compile time";
-    for (const auto& d : r.diagnostics.items())
+    for (const auto& d : r.diagnostics)
         if (d.line < 1 || d.column < 1 || d.message.empty()) return "bad error position";
     return nullptr;
 }

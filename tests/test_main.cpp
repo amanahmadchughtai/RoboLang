@@ -2,14 +2,11 @@
 //   robolang_tests                 run all tests
 //   robolang_tests --matrix FILE   also write the test-case matrix as Markdown
 #include "../src/core/Compiler.h"
-#include "../src/core/Simulator.h"
 
 #include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
-
-using namespace robolang;
 
 namespace {
 
@@ -33,7 +30,7 @@ std::string repeat(const std::string& text, int count) {
 std::string diagnosticsOf(const std::string& source) {
     std::string out;
     const CompileResult result = compile(source);
-    for (const auto& d : result.diagnostics.items())
+    for (const auto& d : result.diagnostics)
         out += (out.empty() ? "" : " ") + d.code + "@" + std::to_string(d.line) + ":" +
                std::to_string(d.column);
     return out.empty() ? "valid" : out;
@@ -43,7 +40,7 @@ std::string tokensOf(const std::string& source) {
     std::string out;
     const CompileResult result = compile(source);
     for (const auto& t : result.tokens)
-        out += (out.empty() ? "" : " ") + std::string(tokenName(t.type)) + "@" +
+        out += (out.empty() ? "" : " ") + t.type + "@" +
                std::to_string(t.line) + ":" + std::to_string(t.column);
     return out;
 }
@@ -63,10 +60,10 @@ std::string treeOf(const std::string& source) { return shape(buildTree(compile(s
 std::string symbolsOf(const std::string& source) {
     std::string out;
     const CompileResult result = compile(source);
-    for (const auto& s : result.symbols.symbols())
-        out += (out.empty() ? "" : "; ") + s.name + " " + s.type + " scope " +
+    for (const auto& s : result.symbols)
+        out += (out.empty() ? "" : "; ") + s.name + " " + s.value.type + " scope " +
                std::to_string(s.scope) + " line " + std::to_string(s.line) + " = " +
-               (s.value.known ? std::to_string(s.value.value) : "unknown");
+               (s.value.known ? std::to_string(s.value.number) : "unknown");
     return out;
 }
 
@@ -75,13 +72,13 @@ std::string runOf(const std::string& source) {
     const Simulation sim = simulate(compile(source));
     std::string out;
     for (const auto& s : sim.steps)
-        if (s.kind == StepKind::Print) out += "[" + s.text + "] ";
-    if (!sim.diagnostics.items().empty()) return out + sim.diagnostics.items()[0].code;
+        if (s.kind == "PRINT") out += "[" + s.text + "] ";
+    if (!sim.diagnostics.empty()) return out + sim.diagnostics[0].code;
     if (!sim.completed) return out + "not run";
-    const Step last = sim.steps.empty() ? Step{StepKind::Wait, 0, 0, 0, Heading::North, 0, ""}
+    const Step last = sim.steps.empty() ? Step{"WAIT", 0, 0, 0, 0, 0, ""}
                                         : sim.steps.back();
     return out + "(" + std::to_string(last.x) + ", " + std::to_string(last.y) + ") " +
-           toString(last.heading);
+           headingName(last.heading);
 }
 
 struct Group {
